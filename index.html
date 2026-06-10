@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starry Wall</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- HOME VIEW -->
+  <div id="home-view">
+
+    <div class="bins-row">
+      <div class="bin-card">
+        <span class="bin-label">1</span>
+        <span class="bin-count" id="bin-count-1">(0)</span>
+      </div>
+      <div class="bin-card">
+        <span class="bin-label">2</span>
+        <span class="bin-count" id="bin-count-2">(0)</span>
+      </div>
+      <div class="bin-card">
+        <span class="bin-label">3</span>
+        <span class="bin-count" id="bin-count-3">(0)</span>
+      </div>
+      <div class="bin-card">
+        <span class="bin-label">4</span>
+        <span class="bin-count" id="bin-count-4">(0)</span>
+      </div>
+      <div class="bin-card">
+        <span class="bin-label">5</span>
+        <span class="bin-count" id="bin-count-5">(0)</span>
+      </div>
+      <div class="bin-card mastered">
+        <span class="bin-label">Gemeistert</span>
+        <span class="bin-count" id="bin-count-mastered">(0)</span>
+      </div>
+    </div>
+
+    <div class="home-controls">
+      <div class="settings-left">
+
+        <div class="word-count-row">
+          <label for="word-count">Anzahl Wörter:</label>
+          <input type="number" id="word-count" value="20" min="1" max="500" />
+        </div>
+
+        <div class="direction-options">
+          <label class="direction-option">
+            <input type="radio" name="direction" value="de-sv" checked />
+            <span class="custom-radio"></span>
+            <span class="direction-label">Deutsch &rarr; Schwedisch</span>
+          </label>
+          <label class="direction-option">
+            <input type="radio" name="direction" value="sv-de" />
+            <span class="custom-radio"></span>
+            <span class="direction-label">Schwedisch &rarr; Deutsch</span>
+          </label>
+        </div>
+
+      </div>
+
+      <button class="btn-start" id="btn-start">Start</button>
+    </div>
+
+  </div>
+
+  <!-- QUIZ VIEW -->
+  <div id="quiz-view">
+
+    <div class="quiz-header">
+      <span id="quiz-progress">1 / 20</span>
+      <button class="btn-stop" id="btn-stop">Beenden</button>
+    </div>
+
+    <div class="cards-row">
+      <div class="word-card" id="question-card">
+        <span id="question-word"></span>
+      </div>
+      <div class="word-card answer-card answer-hidden" id="answer-card">
+        <span id="answer-word"></span>
+      </div>
+    </div>
+
+    <div class="quiz-actions">
+      <button class="btn-reveal" id="btn-reveal">Übersetzen</button>
+    </div>
+
+    <div class="answer-btns">
+      <button class="btn-wrong" id="btn-wrong" disabled>Falsch</button>
+      <button class="btn-correct" id="btn-correct" disabled>Richtig</button>
+    </div>
+
+    <p class="hint">Leertaste = aufdecken &nbsp;|&nbsp; ← Falsch &nbsp;|&nbsp; → Richtig</p>
+
+  </div>
+
+  <!-- DONE OVERLAY -->
+  <div id="done-overlay">
+    <div>Fertig! 🎉</div>
+    <div class="done-stats" id="done-stats"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
