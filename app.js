@@ -96,6 +96,41 @@ document.getElementById('btn-start').addEventListener('click', () => {
   showQuestion();
 });
 
+// ── Add word (home view) ─────────────────────────────────────────────────────
+
+let addLookupPos = null; // pos from the last dict.cc prefill, if any
+
+async function lookupAddWord() {
+  const sv = document.getElementById('add-sv').value.trim();
+  if (!sv) return;
+  const data = await fetch('/api/translate?sv=' + encodeURIComponent(sv)).then((r) => r.json());
+  if (data.de) document.getElementById('add-de').value = data.de;
+  if (data.svForms) document.getElementById('add-sv-forms').value = data.svForms;
+  addLookupPos = data.pos || null;
+}
+
+async function addWord() {
+  const sv = document.getElementById('add-sv').value.trim();
+  const de = document.getElementById('add-de').value.trim();
+  const svForms = document.getElementById('add-sv-forms').value.trim();
+  if (!sv || !de) {
+    alert('Schwedisch und Deutsch sind erforderlich.');
+    return;
+  }
+  const res = await fetch('/api/words', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sv, de, svForms: svForms || undefined, pos: addLookupPos }),
+  });
+  const word = await res.json();
+  words.push(word);
+  document.getElementById('add-sv').value = '';
+  document.getElementById('add-de').value = '';
+  document.getElementById('add-sv-forms').value = '';
+  addLookupPos = null;
+  renderHome();
+}
+
 // ── Quiz view ────────────────────────────────────────────────────────────────
 
 function showQuizView() {
@@ -103,17 +138,78 @@ function showQuizView() {
   document.getElementById('quiz-view').style.display = 'flex';
 }
 
+// Lazily enrich a word with dict.cc data (German base + Swedish inflected forms).
+// Caches onto the in-memory word object so each word is fetched at most once.
+async function enrichWord(word) {
+  if (word.svForms !== undefined) return word; // already enriched (incl. null)
+  try {
+    const data = await fetch(
+      '/api/translate?id=' + word.id + '&sv=' + encodeURIComponent(word.sv)
+    ).then((r) => r.json());
+    word.svForms = data.svForms ?? null;
+    word.pos = data.pos ?? null;
+    if (data.de) word.de = data.de; // keep existing translation if dict.cc had none
+  } catch {
+    word.svForms = null; // don't retry on failure within this session
+  }
+  return word;
+}
+
+function renderCards(word) {
+  const svText = word.svForms || word.sv;
+  const svIsQuestion = session.direction !== 'de-sv';
+  const qText = svIsQuestion ? svText : word.de;
+  const aText = svIsQuestion ? word.de : svText;
+  document.getElementById('question-word').textContent = qText;
+  document.getElementById('answer-word').textContent = aText;
+  const hasForms = Boolean(word.svForms && word.svForms.includes('|'));
+  document.getElementById('question-card').classList.toggle('has-forms', hasForms && svIsQuestion);
+  document.getElementById('answer-card').classList.toggle('has-forms', hasForms && !svIsQuestion);
+}
+
+function currentWord() {
+  if (!session) return null;
+  return words.find((w) => w.id === session.queue[session.index]);
+}
+
+// ── In-session correction ────────────────────────────────────────────────────
+
+function enterEditMode() {
+  const word = currentWord();
+  if (!word) return;
+  document.getElementById('edit-de').value = word.de || '';
+  document.getElementById('edit-sv').value = word.svForms || word.sv || '';
+  document.getElementById('quiz-body').style.display = 'none';
+  document.getElementById('edit-panel').style.display = 'flex';
+}
+
+function exitEditMode() {
+  document.getElementById('edit-panel').style.display = 'none';
+  document.getElementById('quiz-body').style.display = 'flex';
+}
+
+async function saveCorrection() {
+  const word = currentWord();
+  if (!word) return;
+  word.de = document.getElementById('edit-de').value.trim();
+  word.svForms = document.getElementById('edit-sv').value.trim() || null;
+  await fetch('/api/words', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: word.id, de: word.de, svForms: word.svForms, pos: word.pos ?? null }),
+  });
+  exitEditMode();
+  renderCards(word);
+}
+
 function showQuestion() {
   showQuizView();
+  exitEditMode(); // never linger in edit mode across words
   session.phase = 'question';
   const wordId = session.queue[session.index];
   const word = words.find((w) => w.id === wordId);
 
-  const qText = session.direction === 'de-sv' ? word.de : word.sv;
-  const aText = session.direction === 'de-sv' ? word.sv : word.de;
-
-  document.getElementById('question-word').textContent = qText;
-  document.getElementById('answer-word').textContent = aText;
+  renderCards(word); // show base immediately
   document.getElementById('answer-card').classList.add('answer-hidden');
 
   document.getElementById('btn-reveal').disabled = false;
@@ -122,6 +218,18 @@ function showQuestion() {
 
   const progress_label = `${session.index + 1} / ${session.total}`;
   document.getElementById('quiz-progress').textContent = progress_label;
+
+  // Enrich current word, then re-render if it's still on screen.
+  enrichWord(word).then(() => {
+    if (session && session.queue[session.index] === wordId) renderCards(word);
+  });
+
+  // Prefetch the next word to hide latency.
+  const nextId = session.queue[session.index + 1];
+  if (nextId !== undefined) {
+    const next = words.find((w) => w.id === nextId);
+    if (next) enrichWord(next);
+  }
 }
 
 function revealAnswer() {
@@ -184,13 +292,22 @@ document.getElementById('btn-correct').addEventListener('click', () => handleAns
 
 document.getElementById('btn-stop').addEventListener('click', async () => {
   await saveProgress();
+  exitEditMode();
   renderHome();
 });
+
+document.getElementById('btn-edit').addEventListener('click', enterEditMode);
+document.getElementById('btn-edit-save').addEventListener('click', saveCorrection);
+document.getElementById('btn-edit-cancel').addEventListener('click', exitEditMode);
+
+document.getElementById('btn-add-lookup').addEventListener('click', lookupAddWord);
+document.getElementById('btn-add-save').addEventListener('click', addWord);
 
 // ── Keyboard ─────────────────────────────────────────────────────────────────
 
 document.addEventListener('keydown', (e) => {
   if (document.getElementById('quiz-view').style.display === 'none') return;
+  if (document.getElementById('edit-panel').style.display !== 'none') return; // editing
   if (e.key === ' ' || e.code === 'Space') {
     e.preventDefault();
     revealAnswer();

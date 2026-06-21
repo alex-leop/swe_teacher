@@ -64,6 +64,17 @@
       <button class="btn-start" id="btn-start">Start</button>
     </div>
 
+    <div class="add-word">
+      <h3>Wort hinzufügen</h3>
+      <div class="add-row">
+        <input type="text" id="add-sv" placeholder="Schwedisch (z. B. hund)" />
+        <button class="btn-lookup" id="btn-add-lookup">Nachschlagen</button>
+      </div>
+      <input type="text" id="add-de" placeholder="Deutsch (z. B. Hund)" />
+      <input type="text" id="add-sv-forms" placeholder="Formen (z. B. en hund | hunden | hundar | hundarna)" />
+      <button class="btn-start" id="btn-add-save">Speichern</button>
+    </div>
+
   </div>
 
   <!-- QUIZ VIEW -->
@@ -74,25 +85,40 @@
       <button class="btn-stop" id="btn-stop">Beenden</button>
     </div>
 
-    <div class="cards-row">
-      <div class="word-card" id="question-card">
-        <span id="question-word"></span>
+    <div id="quiz-body">
+      <div class="cards-row">
+        <div class="word-card" id="question-card">
+          <span id="question-word"></span>
+        </div>
+        <div class="word-card answer-card answer-hidden" id="answer-card">
+          <span id="answer-word"></span>
+        </div>
       </div>
-      <div class="word-card answer-card answer-hidden" id="answer-card">
-        <span id="answer-word"></span>
+
+      <div class="quiz-actions">
+        <button class="btn-reveal" id="btn-reveal">Übersetzen</button>
+        <button class="btn-edit" id="btn-edit">Korrigieren</button>
+      </div>
+
+      <div class="answer-btns">
+        <button class="btn-wrong" id="btn-wrong" disabled>Falsch</button>
+        <button class="btn-correct" id="btn-correct" disabled>Richtig</button>
+      </div>
+
+      <p class="hint">Leertaste = aufdecken &nbsp;|&nbsp; ← Falsch &nbsp;|&nbsp; → Richtig</p>
+    </div>
+
+    <!-- CORRECTION PANEL -->
+    <div id="edit-panel" style="display:none">
+      <label for="edit-de">Deutsch</label>
+      <input type="text" id="edit-de" />
+      <label for="edit-sv">Schwedisch (Formen)</label>
+      <input type="text" id="edit-sv" />
+      <div class="edit-actions">
+        <button class="btn-stop" id="btn-edit-cancel">Abbrechen</button>
+        <button class="btn-correct" id="btn-edit-save">Speichern</button>
       </div>
     </div>
-
-    <div class="quiz-actions">
-      <button class="btn-reveal" id="btn-reveal">Übersetzen</button>
-    </div>
-
-    <div class="answer-btns">
-      <button class="btn-wrong" id="btn-wrong" disabled>Falsch</button>
-      <button class="btn-correct" id="btn-correct" disabled>Richtig</button>
-    </div>
-
-    <p class="hint">Leertaste = aufdecken &nbsp;|&nbsp; ← Falsch &nbsp;|&nbsp; → Richtig</p>
 
   </div>
 
