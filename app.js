@@ -1,6 +1,6 @@
 // Starry Wall — app logic
 
-const BIN_WEIGHTS = [0, 8, 5, 3, 2, 1]; // index = bin number (1–5)
+const BIN_WEIGHTS = [20, 8, 5, 3, 2, 1]; // index 0 = new (bin 0), 1–5 = Leitner bins
 
 let words = [];       // [{id, sv, de, rank}]
 let progress = { bins: {}, mastered: [] };
@@ -39,7 +39,7 @@ function isMastered(wordId) {
 }
 
 function binCounts() {
-  const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, mastered: 0 };
+  const counts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, mastered: 0 };
   const masteredSet = new Set(progress.mastered);
   for (const w of words) {
     if (masteredSet.has(w.id)) {
@@ -67,6 +67,14 @@ function buildQueue(total) {
   for (let i = 0; i < total; i++) {
     queue.push(pool[Math.floor(Math.random() * pool.length)]);
   }
+  // Guarantee newly-added (bin 0) words appear, interleaved at random positions.
+  // The huge weighted pool alone would rarely surface them, so splice them in.
+  const newIds = words
+    .filter((w) => !masteredSet.has(w.id) && getBin(w.id) === 0)
+    .map((w) => w.id);
+  for (const id of newIds.slice(0, total)) {
+    queue[Math.floor(Math.random() * queue.length)] = id;
+  }
   return queue;
 }
 
@@ -78,7 +86,7 @@ function renderHome() {
   document.getElementById('home-view').style.display = 'flex';
 
   const counts = binCounts();
-  for (let b = 1; b <= 5; b++) {
+  for (let b = 0; b <= 5; b++) {
     document.getElementById(`bin-count-${b}`).textContent = `(${counts[b]})`;
   }
   document.getElementById('bin-count-mastered').textContent = `(${counts.mastered})`;
@@ -124,6 +132,8 @@ async function addWord() {
   });
   const word = await res.json();
   words.push(word);
+  progress.bins[word.id] = 0; // new words start in high-priority bin 0
+  await saveProgress();
   document.getElementById('add-sv').value = '';
   document.getElementById('add-de').value = '';
   document.getElementById('add-sv-forms').value = '';
@@ -277,7 +287,7 @@ function showDone() {
   overlay.style.display = 'flex';
   const counts = binCounts();
   document.getElementById('done-stats').textContent =
-    `Gemeistert: ${counts.mastered} | Bin 1: ${counts[1]} | Bin 2: ${counts[2]} | Bin 3: ${counts[3]} | Bin 4: ${counts[4]} | Bin 5: ${counts[5]}`;
+    `Neu: ${counts[0]} | Gemeistert: ${counts.mastered} | Bin 1: ${counts[1]} | Bin 2: ${counts[2]} | Bin 3: ${counts[3]} | Bin 4: ${counts[4]} | Bin 5: ${counts[5]}`;
   setTimeout(() => {
     overlay.style.display = 'none';
     renderHome();

@@ -3,7 +3,9 @@
     "id": 0,
     "sv": "och",
     "de": "und",
-    "rank": 1
+    "rank": 1,
+    "svForms": null,
+    "pos": null
   },
   {
     "id": 1,
@@ -30,20 +32,26 @@
   {
     "id": 4,
     "sv": "som",
-    "de": "der / wie",
-    "rank": 5
+    "de": "wie",
+    "rank": 5,
+    "svForms": null,
+    "pos": null
   },
   {
     "id": 5,
     "sv": "på",
-    "de": "auf / an",
-    "rank": 6
+    "de": "auf",
+    "rank": 6,
+    "svForms": null,
+    "pos": null
   },
   {
     "id": 6,
     "sv": "en",
-    "de": "ein / eine",
-    "rank": 7
+    "de": "ein",
+    "rank": 7,
+    "svForms": null,
+    "pos": null
   },
   {
     "id": 7,
@@ -57,7 +65,9 @@
     "id": 8,
     "sv": "med",
     "de": "mit",
-    "rank": 9
+    "rank": 9,
+    "svForms": "med",
+    "pos": "NOUN"
   },
   {
     "id": 9,
@@ -74,8 +84,10 @@
   {
     "id": 11,
     "sv": "katt",
-    "de": "die Katze",
-    "rank": 12
+    "de": "Katze",
+    "rank": 12,
+    "svForms": "en katt | katten | katter | katterna",
+    "pos": "NOUN"
   },
   {
     "id": 12,
@@ -94,14 +106,18 @@
   {
     "id": 14,
     "sv": "vatten",
-    "de": "das Wasser",
-    "rank": 15
+    "de": "Wasser",
+    "rank": 15,
+    "svForms": "ett vatten [sjö] | vattnet | vatten | vattnen",
+    "pos": "NOUN"
   },
   {
     "id": 15,
     "sv": "tid",
-    "de": "die Zeit",
-    "rank": 16
+    "de": "Zeit",
+    "rank": 16,
+    "svForms": "en tid | tiden | tider | tiderna",
+    "pos": "NOUN"
   },
   {
     "id": 16,
@@ -126,8 +142,10 @@
   {
     "id": 19,
     "sv": "måne",
-    "de": "der Mond",
-    "rank": 20
+    "de": "Mond",
+    "rank": 20,
+    "svForms": "en måne | månen | månar | månarna",
+    "pos": "NOUN"
   },
   {
     "id": 20,
@@ -146,8 +164,10 @@
   {
     "id": 22,
     "sv": "arbete",
-    "de": "die Arbeit",
-    "rank": 23
+    "de": "Arbeit",
+    "rank": 23,
+    "svForms": "ett arbete | arbetet | arbeten | arbetena",
+    "pos": "NOUN"
   },
   {
     "id": 23,
@@ -158,16 +178,18 @@
   {
     "id": 24,
     "sv": "vän",
-    "de": "anmutig",
+    "de": "Freund",
     "rank": 25,
-    "svForms": "vän | vänt | väna",
+    "svForms": "en vän | vännen | vänner | vännerna",
     "pos": "ADJ"
   },
   {
     "id": 25,
     "sv": "stad",
-    "de": "die Stadt",
-    "rank": 26
+    "de": "Stadt",
+    "rank": 26,
+    "svForms": "en stad | staden/stan [vard.] | städer | städerna",
+    "pos": "NOUN"
   },
   {
     "id": 26,
@@ -192,7 +214,9 @@
   {
     "id": 29,
     "sv": "man",
-    "de": "der Mann",
-    "rank": 30
+    "de": "Mann",
+    "rank": 30,
+    "svForms": "en man [om person] | mannen | män | männen",
+    "pos": "NOUN"
   }
 ]
