@@ -11,7 +11,9 @@
     "id": 1,
     "sv": "i",
     "de": "in",
-    "rank": 2
+    "rank": 2,
+    "svForms": null,
+    "pos": null
   },
   {
     "id": 2,
@@ -100,8 +102,10 @@
   {
     "id": 13,
     "sv": "mat",
-    "de": "das Essen",
-    "rank": 14
+    "de": "Essen",
+    "rank": 14,
+    "svForms": "en mat | maten | - | -",
+    "pos": "NOUN"
   },
   {
     "id": 14,
@@ -150,8 +154,10 @@
   {
     "id": 20,
     "sv": "bok",
-    "de": "das Buch",
-    "rank": 21
+    "de": "Buch",
+    "rank": 21,
+    "svForms": "en bok [litteratur] | boken | böcker | böckerna",
+    "pos": "NOUN"
   },
   {
     "id": 21,
