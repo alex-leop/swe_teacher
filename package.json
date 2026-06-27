@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node server.js",
-    "build-words": "node scripts/build-wordlist.js"
+    "build-words": "node scripts/build-wordlist.js",
+    "build-sentences": "node scripts/build-sentences.js"
   }
 }

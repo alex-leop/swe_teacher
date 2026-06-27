@@ -50,6 +50,11 @@
           <input type="number" id="word-count" value="20" min="1" max="500" />
         </div>
 
+        <div class="word-count-row">
+          <label for="new-count">Neue Wörter:</label>
+          <input type="number" id="new-count" value="10" min="0" max="500" />
+        </div>
+
         <div class="direction-options">
           <label class="direction-option">
             <input type="radio" name="direction" value="de-sv" checked />
@@ -93,9 +98,13 @@
       <div class="cards-row">
         <div class="word-card" id="question-card">
           <span id="question-word"></span>
+          <span class="example example-hidden" id="question-example"></span>
+          <button class="btn-speak" id="question-speak" title="Aussprache" style="display:none">🔊</button>
         </div>
         <div class="word-card answer-card answer-hidden" id="answer-card">
           <span id="answer-word"></span>
+          <span class="example example-hidden" id="answer-example"></span>
+          <button class="btn-speak" id="answer-speak" title="Aussprache" style="display:none">🔊</button>
         </div>
       </div>
 
@@ -109,7 +118,7 @@
         <button class="btn-correct" id="btn-correct" disabled>Richtig</button>
       </div>
 
-      <p class="hint">Leertaste = aufdecken &nbsp;|&nbsp; ← Falsch &nbsp;|&nbsp; → Richtig</p>
+      <p class="hint">Leertaste = aufdecken &nbsp;|&nbsp; ← Falsch &nbsp;|&nbsp; → Richtig &nbsp;|&nbsp; s = Aussprache</p>
     </div>
 
     <!-- CORRECTION PANEL -->
@@ -119,6 +128,7 @@
       <label for="edit-sv">Schwedisch (Formen)</label>
       <input type="text" id="edit-sv" />
       <div class="edit-actions">
+        <button class="btn-delete" id="btn-delete">Löschen</button>
         <button class="btn-stop" id="btn-edit-cancel">Abbrechen</button>
         <button class="btn-correct" id="btn-edit-save">Speichern</button>
       </div>
@@ -131,6 +141,8 @@
     <div>Fertig! 🎉</div>
     <div class="done-stats" id="done-stats"></div>
   </div>
+
+  <footer class="credit">Beispielsätze: <a href="https://tatoeba.org" target="_blank" rel="noopener">Tatoeba</a> (CC-BY)</footer>
 
   <script src="app.js"></script>
 </body>

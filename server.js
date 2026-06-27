@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { lookup } = require('./lib/dictcc');
+const { findExample } = require('./lib/sentences');
 
 const PORT = 3000;
 const ROOT = __dirname;
@@ -82,6 +83,25 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Example sentence (Tatoeba). Returns the word's cached sentence if present,
+  // else looks one up, persists it onto the word, and returns it. null = no match.
+  if (req.method === 'GET' && req.url.startsWith('/api/example')) {
+    const params = new URL(req.url, 'http://localhost').searchParams;
+    const word = wordById.get(Number(params.get('id')));
+    if (!word) {
+      res.writeHead(404);
+      res.end('Unknown id');
+      return;
+    }
+    if (word.example === undefined) {
+      word.example = findExample(word); // string or null = "checked, no match"
+      saveWords();
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ id: word.id, example: word.example }));
+    return;
+  }
+
   // Look up a word on dict.cc. With ?id=, persist the result onto that word.
   if (req.method === 'GET' && req.url.startsWith('/api/translate')) {
     const params = new URL(req.url, 'http://localhost').searchParams;
@@ -157,6 +177,29 @@ const server = http.createServer(async (req, res) => {
       saveWords();
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(word));
+    } catch {
+      res.writeHead(400);
+      res.end('Bad JSON');
+    }
+    return;
+  }
+
+  // Delete a word from the store.
+  if (req.method === 'DELETE' && req.url === '/api/words') {
+    const body = await readBody(req);
+    try {
+      const { id } = JSON.parse(body);
+      const word = wordById.get(Number(id));
+      if (!word) {
+        res.writeHead(404);
+        res.end('Unknown id');
+        return;
+      }
+      words.splice(words.indexOf(word), 1);
+      wordById.delete(Number(id));
+      saveWords();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true}');
     } catch {
       res.writeHead(400);
       res.end('Bad JSON');

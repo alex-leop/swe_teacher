@@ -12,8 +12,13 @@ swe_teacher/
 ├── package.json
 ├── words.json                # Swedish-German word list (generated once, committed to git)
 ├── progress.json             # Your bin state (generated at runtime, commit to sync across machines)
+├── sentences.json            # Swedish example sentences per word (Tatoeba, committed)
+├── lib/
+│   ├── dictcc.js             # dict.cc lookup (translations + inflected forms)
+│   └── sentences.js          # Tatoeba example-sentence lookup
 ├── scripts/
-│   └── build-wordlist.js     # One-time script to fetch 20k words with translations
+│   ├── build-wordlist.js     # One-time script to fetch 20k words with translations
+│   └── build-sentences.js    # Build sentences.json from the Tatoeba corpus
 ├── index.html
 ├── style.css
 └── app.js
@@ -41,6 +46,30 @@ node scripts/build-wordlist.js
 This fetches the Swedish frequency list and translates each word to German using the free
 MyMemory API. Takes ~2 hours. Progress is saved every 100 words — interrupt and re-run safely.
 The resulting `words.json` is committed to git so other machines don't need to regenerate it.
+
+## Build the example sentences (optional)
+
+Each word can show a short Swedish example sentence on reveal, sourced from the
+[Tatoeba](https://tatoeba.org) corpus of human-written sentences (so grammar is
+natural and correct). To (re)build `sentences.json`:
+
+```bash
+npm run build-sentences
+```
+
+This downloads the Swedish Tatoeba dump (~630 KB) via `curl`/`bunzip2`, picks the
+shortest sentence containing each word (short ≈ simple, roughly A2), and writes a
+compact `sentences.json` that is committed to git. Words with no Tatoeba match
+simply show no sentence. Sentences are cached onto each word in `words.json` the
+first time it is studied, so re-studying reuses the same sentence with no lookup.
+
+Example sentences are from **Tatoeba** and licensed **CC-BY**.
+
+## Pronunciation
+
+Press **s** (or click the 🔊 button) during a quiz to hear the Swedish word — or
+the example sentence once revealed — read aloud via the browser's built-in
+text-to-speech. No setup or API key required.
 
 ## Syncing progress between machines
 

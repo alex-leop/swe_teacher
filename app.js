@@ -1,12 +1,26 @@
 // Starry Wall — app logic
 
-const BIN_WEIGHTS = [20, 8, 5, 3, 2, 1]; // index 0 = new (bin 0), 1–5 = Leitner bins
+// Sampling weights for the active review pool (bins 1–5). Lower bins (more
+// recently struggled-with) are sampled far more often. Unseen words are NOT in
+// this pool — they are introduced separately, count-limited, by frequency rank.
+const BIN_WEIGHTS = { 1: 16, 2: 8, 3: 4, 4: 2, 5: 1 };
+const MASTERED_WEIGHT = 1;          // mastered words resurface rarely
+const MAX_MASTERED_PER_SESSION = 2; // cap mastered resurfacing per session
+const REQUEUE_OFFSET = 4;           // positions ahead to re-insert a wrong word
+const DEFAULT_NEW_COUNT = 10;
 
 let words = [];       // [{id, sv, de, rank}]
 let progress = { bins: {}, mastered: [] };
 
 let session = null;
-// session: { direction, total, queue:[wordId,...], index, phase:'question'|'answer' }
+// session: {
+//   direction,
+//   set:[wordId,...],          distinct working set (drives progress/total)
+//   attempts:{[wordId]:n},     wrong tries so far this session
+//   done:Set<wordId>,          answered correctly at least once
+//   queue:[wordId,...],        live order; wrong words get re-pushed
+//   index, phase:'question'|'answer'
+// }
 
 // ── Bootstrap ───────────────────────────────────────────────────────────────
 
@@ -30,8 +44,10 @@ async function saveProgress() {
 
 // ── Bin helpers ──────────────────────────────────────────────────────────────
 
+// Returns the stored bin (0 = manually-added/not-yet-seen, 1–5 = active review),
+// or undefined for an unseen word with no progress entry.
 function getBin(wordId) {
-  return progress.bins[wordId] ?? 1;
+  return progress.bins[wordId];
 }
 
 function isMastered(wordId) {
@@ -39,43 +55,95 @@ function isMastered(wordId) {
 }
 
 function binCounts() {
+  // "Neu" (index 0) = unseen words (no bin entry) plus manually-added bin-0 words.
   const counts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, mastered: 0 };
   const masteredSet = new Set(progress.mastered);
   for (const w of words) {
     if (masteredSet.has(w.id)) {
       counts.mastered++;
-    } else {
-      counts[getBin(w.id)]++;
+      continue;
     }
+    const bin = getBin(w.id); // undefined = unseen
+    counts[bin === undefined ? 0 : bin]++;
   }
   return counts;
 }
 
-// ── Weighted queue builder ───────────────────────────────────────────────────
+// ── Session builder ───────────────────────────────────────────────────────────
 
-function buildQueue(total) {
+// Draw `n` distinct ids from a list of {id, weight}, weighted, without replacement.
+function weightedSample(entries, n) {
+  const pool = entries.slice();
+  const picked = [];
+  while (picked.length < n && pool.length > 0) {
+    const totalWeight = pool.reduce((s, e) => s + e.weight, 0);
+    let r = Math.random() * totalWeight;
+    let i = 0;
+    while (i < pool.length - 1 && (r -= pool[i].weight) > 0) i++;
+    picked.push(pool[i].id);
+    pool.splice(i, 1);
+  }
+  return picked;
+}
+
+// Build a session working set: `newCount` brand-new words (manual bin-0 first,
+// then unseen by ascending frequency rank) mixed with weighted review words
+// drawn from the active pool (bins 1–5, plus a few mastered for retention).
+// Returns a shuffled array of distinct word ids.
+function buildSession(total, newCount) {
   const masteredSet = new Set(progress.mastered);
-  const pool = [];
+
+  // New-word candidates: manual (bin 0) first, then unseen sorted by rank.
+  const bin0 = [];
+  const unseen = [];
+  const review = [];
   for (const w of words) {
     if (masteredSet.has(w.id)) continue;
     const bin = getBin(w.id);
-    const weight = BIN_WEIGHTS[bin] ?? 1;
-    for (let i = 0; i < weight; i++) pool.push(w.id);
+    if (bin === 0) bin0.push(w);
+    else if (bin === undefined) unseen.push(w);
+    else review.push({ id: w.id, weight: BIN_WEIGHTS[bin] ?? 1 });
   }
-  if (pool.length === 0) return [];
-  const queue = [];
-  for (let i = 0; i < total; i++) {
-    queue.push(pool[Math.floor(Math.random() * pool.length)]);
+  unseen.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+  const newCandidates = [...bin0, ...unseen].map((w) => w.id);
+
+  // Mastered resurface rarely: a few, at low weight, folded into review draws.
+  const masteredEntries = progress.mastered.map((id) => ({ id, weight: MASTERED_WEIGHT }));
+
+  const wantNew = Math.min(newCount, newCandidates.length);
+  const wantReview = total - wantNew;
+
+  const newIds = newCandidates.slice(0, wantNew);
+
+  // Draw review words, allotting at most MAX_MASTERED_PER_SESSION to mastered.
+  const masteredPick = weightedSample(masteredEntries, Math.min(MAX_MASTERED_PER_SESSION, wantReview));
+  const reviewIds = weightedSample(review, wantReview - masteredPick.length);
+  let set = [...newIds, ...reviewIds, ...masteredPick];
+
+  // Backfill if a group ran short, so the set reaches `total` where possible.
+  if (set.length < total) {
+    const chosen = new Set(set);
+    const extraNew = newCandidates.filter((id) => !chosen.has(id));
+    for (const id of extraNew) {
+      if (set.length >= total) break;
+      set.push(id);
+      chosen.add(id);
+    }
+    if (set.length < total) {
+      const extraReview = weightedSample(
+        review.filter((e) => !chosen.has(e.id)),
+        total - set.length
+      );
+      set.push(...extraReview);
+    }
   }
-  // Guarantee newly-added (bin 0) words appear, interleaved at random positions.
-  // The huge weighted pool alone would rarely surface them, so splice them in.
-  const newIds = words
-    .filter((w) => !masteredSet.has(w.id) && getBin(w.id) === 0)
-    .map((w) => w.id);
-  for (const id of newIds.slice(0, total)) {
-    queue[Math.floor(Math.random() * queue.length)] = id;
+
+  // Shuffle so new and review words interleave (Fisher–Yates).
+  for (let i = set.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [set[i], set[j]] = [set[j], set[i]];
   }
-  return queue;
+  return set;
 }
 
 // ── Home view ────────────────────────────────────────────────────────────────
@@ -94,13 +162,25 @@ function renderHome() {
 
 document.getElementById('btn-start').addEventListener('click', () => {
   const total = parseInt(document.getElementById('word-count').value, 10) || 20;
+  const newCountRaw = parseInt(document.getElementById('new-count').value, 10);
+  const newCount = Number.isNaN(newCountRaw) ? DEFAULT_NEW_COUNT : newCountRaw;
   const direction = document.querySelector('input[name="direction"]:checked').value;
-  const queue = buildQueue(total);
-  if (queue.length === 0) {
+  const set = buildSession(total, newCount);
+  if (set.length === 0) {
     alert('Keine Wörter verfügbar. Alle gemeistert!');
     return;
   }
-  session = { direction, total, queue, index: 0, phase: 'question' };
+  const attempts = {};
+  for (const id of set) attempts[id] = 0;
+  session = {
+    direction,
+    set,
+    attempts,
+    done: new Set(),
+    queue: set.slice(),
+    index: 0,
+    phase: 'question',
+  };
   showQuestion();
 });
 
@@ -165,6 +245,19 @@ async function enrichWord(word) {
   return word;
 }
 
+// Lazily attach a Tatoeba example sentence to a word (Swedish, A2-ish). Cached
+// onto the word so each is fetched at most once; null = looked up, no match.
+async function enrichExample(word) {
+  if (word.example !== undefined) return word;
+  try {
+    const data = await fetch('/api/example?id=' + word.id).then((r) => r.json());
+    word.example = data.example ?? null;
+  } catch {
+    word.example = null;
+  }
+  return word;
+}
+
 function renderCards(word) {
   const svText = word.svForms || word.sv;
   const svIsQuestion = session.direction !== 'de-sv';
@@ -175,11 +268,39 @@ function renderCards(word) {
   const hasForms = Boolean(word.svForms && word.svForms.includes('|'));
   document.getElementById('question-card').classList.toggle('has-forms', hasForms && svIsQuestion);
   document.getElementById('answer-card').classList.toggle('has-forms', hasForms && !svIsQuestion);
+
+  // Example sentence + speaker live on the Swedish card, whichever side that is.
+  const svSide = svIsQuestion ? 'question' : 'answer';
+  const otherSide = svIsQuestion ? 'answer' : 'question';
+  document.getElementById(`${svSide}-example`).textContent = word.example || '';
+  document.getElementById(`${otherSide}-example`).textContent = '';
+  document.getElementById(`${svSide}-speak`).style.display = '';
+  document.getElementById(`${otherSide}-speak`).style.display = 'none';
 }
 
 function currentWord() {
   if (!session) return null;
   return words.find((w) => w.id === session.queue[session.index]);
+}
+
+// ── Text-to-speech (Web Speech API, free) ────────────────────────────────────
+
+function speakSwedish(text) {
+  if (!text || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'sv-SE';
+  const voice = speechSynthesis.getVoices().find((v) => (v.lang || '').toLowerCase().startsWith('sv'));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+// Speak the example sentence once revealed, otherwise just the Swedish word.
+function speakCurrent() {
+  const word = currentWord();
+  if (!word) return;
+  const revealed = session && session.phase === 'answer';
+  speakSwedish(revealed && word.example ? word.example : word.sv);
 }
 
 // ── In-session correction ────────────────────────────────────────────────────
@@ -212,6 +333,45 @@ async function saveCorrection() {
   renderCards(word);
 }
 
+async function deleteWord() {
+  const word = currentWord();
+  if (!word) return;
+  if (!confirm(`Wort "${word.sv}" wirklich löschen?`)) return;
+
+  await fetch('/api/words', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: word.id }),
+  });
+
+  // Drop the word from all in-memory stores.
+  const wi = words.findIndex((w) => w.id === word.id);
+  if (wi !== -1) words.splice(wi, 1);
+  delete progress.bins[word.id];
+  progress.mastered = progress.mastered.filter((id) => id !== word.id);
+  await saveProgress();
+
+  // Scrub the word from the live session, keeping the index aligned to the same
+  // upcoming word so we don't skip or repeat one after the splice.
+  let removedBeforeIndex = 0;
+  for (let i = session.queue.length - 1; i >= 0; i--) {
+    if (session.queue[i] !== word.id) continue;
+    session.queue.splice(i, 1);
+    if (i < session.index) removedBeforeIndex++;
+  }
+  session.index -= removedBeforeIndex;
+  session.set = session.set.filter((id) => id !== word.id);
+  session.done.delete(word.id);
+  delete session.attempts[word.id];
+
+  exitEditMode();
+  if (session.done.size >= session.set.length || session.index >= session.queue.length) {
+    showDone();
+  } else {
+    showQuestion();
+  }
+}
+
 function showQuestion() {
   showQuizView();
   exitEditMode(); // never linger in edit mode across words
@@ -221,24 +381,33 @@ function showQuestion() {
 
   renderCards(word); // show base immediately
   document.getElementById('answer-card').classList.add('answer-hidden');
+  // Example sentence stays hidden until reveal, in both directions.
+  document.getElementById('question-example').classList.add('example-hidden');
+  document.getElementById('answer-example').classList.add('example-hidden');
 
   document.getElementById('btn-reveal').disabled = false;
   document.getElementById('btn-wrong').disabled = true;
   document.getElementById('btn-correct').disabled = true;
 
-  const progress_label = `${session.index + 1} / ${session.total}`;
+  // Show distinct words completed out of the working set (queue grows on retries).
+  const progress_label = `${session.done.size} / ${session.set.length}`;
   document.getElementById('quiz-progress').textContent = progress_label;
 
   // Enrich current word, then re-render if it's still on screen.
-  enrichWord(word).then(() => {
+  const reRender = () => {
     if (session && session.queue[session.index] === wordId) renderCards(word);
-  });
+  };
+  enrichWord(word).then(reRender);
+  enrichExample(word).then(reRender);
 
   // Prefetch the next word to hide latency.
   const nextId = session.queue[session.index + 1];
   if (nextId !== undefined) {
     const next = words.find((w) => w.id === nextId);
-    if (next) enrichWord(next);
+    if (next) {
+      enrichWord(next);
+      enrichExample(next);
+    }
   }
 }
 
@@ -246,36 +415,64 @@ function revealAnswer() {
   if (session.phase !== 'question') return;
   session.phase = 'answer';
   document.getElementById('answer-card').classList.remove('answer-hidden');
+  document.getElementById('question-example').classList.remove('example-hidden');
+  document.getElementById('answer-example').classList.remove('example-hidden');
   document.getElementById('btn-reveal').disabled = true;
   document.getElementById('btn-wrong').disabled = false;
   document.getElementById('btn-correct').disabled = false;
+}
+
+// Apply the bin transition for a word that has just been finished (answered
+// correctly this turn). `firstTry` = correct with no prior wrong attempt.
+function applyResult(wordId, firstTry) {
+  const masteredIdx = progress.mastered.indexOf(wordId);
+  if (masteredIdx !== -1) {
+    // Mastered word: a wrong attempt earlier this session pulls it back to
+    // active review at bin 1; a clean first-try keeps it mastered.
+    if (!firstTry) {
+      progress.mastered.splice(masteredIdx, 1);
+      progress.bins[wordId] = 1;
+    }
+    return;
+  }
+
+  const bin = getBin(wordId); // undefined = unseen, 0 = manually-added
+  if (bin === undefined || bin === 0) {
+    // First sighting always settles at bin 1, regardless of attempts.
+    progress.bins[wordId] = 1;
+    return;
+  }
+
+  // Active review (bins 1–5): first-try-correct promotes one bin; struggled stays.
+  if (firstTry) {
+    if (bin >= 5) {
+      delete progress.bins[wordId];
+      if (!progress.mastered.includes(wordId)) progress.mastered.push(wordId);
+    } else {
+      progress.bins[wordId] = bin + 1;
+    }
+  }
 }
 
 async function handleAnswer(correct) {
   if (session.phase !== 'answer') return;
 
   const wordId = session.queue[session.index];
-  const bin = getBin(wordId);
 
   if (correct) {
-    if (bin >= 5) {
-      // promote to mastered
-      delete progress.bins[wordId];
-      if (!progress.mastered.includes(wordId)) progress.mastered.push(wordId);
-    } else {
-      progress.bins[wordId] = bin + 1;
-    }
+    applyResult(wordId, session.attempts[wordId] === 0);
+    session.done.add(wordId);
+    await saveProgress();
   } else {
-    if (bin > 1) {
-      progress.bins[wordId] = bin - 1;
-    }
-    // bin 1 stays at 1
+    session.attempts[wordId]++;
+    // Re-queue the word a few positions ahead so it recurs later this session
+    // (never back-to-back). It will keep coming back until answered correctly.
+    const pos = Math.min(session.index + REQUEUE_OFFSET, session.queue.length);
+    session.queue.splice(pos, 0, wordId);
   }
 
-  await saveProgress();
-
   session.index++;
-  if (session.index >= session.total) {
+  if (session.done.size >= session.set.length) {
     showDone();
   } else {
     showQuestion();
@@ -309,9 +506,13 @@ document.getElementById('btn-stop').addEventListener('click', async () => {
 document.getElementById('btn-edit').addEventListener('click', enterEditMode);
 document.getElementById('btn-edit-save').addEventListener('click', saveCorrection);
 document.getElementById('btn-edit-cancel').addEventListener('click', exitEditMode);
+document.getElementById('btn-delete').addEventListener('click', deleteWord);
 
 document.getElementById('btn-add-lookup').addEventListener('click', lookupAddWord);
 document.getElementById('btn-add-save').addEventListener('click', addWord);
+
+document.getElementById('question-speak').addEventListener('click', speakCurrent);
+document.getElementById('answer-speak').addEventListener('click', speakCurrent);
 
 // ── Keyboard ─────────────────────────────────────────────────────────────────
 
@@ -327,6 +528,9 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowRight') {
     e.preventDefault();
     handleAnswer(true);
+  } else if (e.key === 's' || e.key === 'S') {
+    e.preventDefault();
+    speakCurrent();
   }
 });
 

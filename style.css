@@ -80,6 +80,10 @@ body {
   font-weight: 600;
 }
 
+.word-count-row label {
+  min-width: 130px;
+}
+
 .word-count-row input[type="number"] {
   width: 80px;
   padding: 8px 10px;
@@ -197,8 +201,10 @@ body {
   max-width: 440px;
   aspect-ratio: 4/3;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   font-size: 1.6rem;
   font-weight: 700;
   text-align: center;
@@ -206,6 +212,29 @@ body {
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+
+/* Tatoeba example sentence, shown on the Swedish card after reveal. */
+.example {
+  font-size: 0.95rem;
+  font-weight: 400;
+  font-style: italic;
+  color: #555;
+  line-height: 1.35;
+}
+.example:empty { display: none; }
+.example-hidden { visibility: hidden; }
+
+.btn-speak {
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+  opacity: 0.7;
+  transition: opacity 0.1s;
+}
+.btn-speak:hover { opacity: 1; }
 
 /* Inflected forms ("ett hus | huset | hus | husen") run longer than a lemma. */
 .word-card.has-forms { font-size: 1.25rem; }
@@ -272,7 +301,22 @@ body {
   margin-top: 8px;
 }
 .edit-actions .btn-correct,
-.edit-actions .btn-stop { flex: 0 0 auto; padding: 12px 28px; }
+.edit-actions .btn-stop,
+.edit-actions .btn-delete { flex: 0 0 auto; padding: 12px 28px; }
+.edit-actions .btn-delete { margin-right: auto; }
+
+.btn-delete {
+  background: #D9604A;
+  color: #fff;
+  border: 3px solid #111;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: opacity 0.1s;
+}
+.btn-delete:hover { opacity: 0.9; }
+.btn-delete:active { opacity: 0.75; }
 
 .btn-reveal {
   background: #4A9EE0;
@@ -388,3 +432,12 @@ body {
   border-radius: 2px;
 }
 .btn-lookup:hover { opacity: 0.9; }
+
+/* ── FOOTER ────────────────────────────────────────── */
+
+.credit {
+  margin-top: 32px;
+  font-size: 0.75rem;
+  color: #999;
+}
+.credit a { color: #777; }
